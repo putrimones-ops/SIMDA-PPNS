@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIMDA PPNS - Pemprov NTT</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Leaflet CSS & JS for Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        #map { height: 350px; z-index: 1; border-radius: 0.5rem; }
+        .glass-panel { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+    </style>
+</head>
+<body class="text-gray-800 h-screen flex flex-col">
+
+    <!-- LOGIN SCREEN -->
+    <div id="loginScreen" class="fixed inset-0 bg-slate-900 flex items-center justify-center z-50">
+        <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-md mx-4">
+            <div class="text-center mb-8">
+                <img src="ChatGPTImageJul20202602_23_06AM-Photoroo.jpeg" alt="Logo SIMDA PPNS" class="h-28 mx-auto mb-4 object-cover rounded-lg border border-gray-100 shadow-sm" onerror="this.src='https://placehold.co/150x150/png?text=Logo'">
+                <h1 class="text-2xl font-bold text-gray-800">SIMDA PPNS</h1>
+                <p class="text-sm text-gray-500">Sistem Informasi Manajemen Data PPNS Pemprov NTT</p>
+            </div>
+            
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">NIP (Nomor Induk Pegawai)</label>
+                    <input type="text" id="loginNip" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" placeholder="Masukkan NIP">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                    <input type="password" id="loginPassword" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" placeholder="Masukkan Password">
+                </div>
+                <div id="loginError" class="text-red-500 text-sm hidden text-center">NIP atau Password salah!</div>
+                <button onclick="handleLogin()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-lg transition duration-200">
+                    Masuk Ke Sistem
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN DASHBOARD (Hidden by default) -->
+    <div id="mainDashboard" class="hidden flex-1 overflow-y-auto">
+        
+        <!-- Header -->
+        <header class="bg-blue-800 text-white shadow-md sticky top-0 z-40">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex justify-between items-center">
+                <div class="flex items-center gap-3">
+                    <img src="ChatGPTImageJul20202602_23_06AM-Photoroo.jpeg" alt="Logo SIMDA PPNS" class="h-12 w-12 object-cover bg-white rounded-md p-0.5 border border-yellow-500" onerror="this.src='https://placehold.co/100x100/png?text=Logo'">
+                    <div>
+                        <h2 class="text-xl font-bold leading-tight">SIMDA PPNS</h2>
+                        <p class="text-xs text-blue-200">Pemprov Nusa Tenggara Timur</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="text-right hidden sm:block">
+                        <p class="text-sm font-semibold" id="userNameDisplay">Pengguna</p>
+                        <p class="text-xs text-blue-200" id="userRoleDisplay">Role</p>
+                    </div>
+                    <button onclick="handleLogout()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-md text-sm font-medium transition">
+                        <i class="fas fa-sign-out-alt mr-2"></i>Keluar
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Content -->
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+            
+            <!-- Row 1: Map and Donut Chart -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Map Card -->
+                <div class="lg:col-span-2 glass-panel p-5 rounded-xl shadow-sm border border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4"><i class="fas fa-map-marker-alt text-red-500 mr-2"></i>Peta Sebaran PPNS di 42 OPD</h3>
+                    <div id="map" class="w-full border border-gray-300"></div>
+                </div>
+                
+                <!-- Donut Chart Card -->
+                <div class="glass-panel p-5 rounded-xl shadow-sm border border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4"><i class="fas fa-chart-pie text-blue-500 mr-2"></i>Persentase per OPD</h3>
+                    <div class="relative h-64 w-full flex justify-center">
+                        <canvas id="opdDonutChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Row 2: Bar Chart and Stats -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Bar Chart Card -->
+                <div class="lg:col-span-2 glass-panel p-5 rounded-xl shadow-sm border border-gray-200">
+                    <h3 class="text-lg font-semibold text-gray-800 mb-4"><i class="fas fa-chart-bar text-green-500 mr-2"></i>Status KTA PPNS (Aktif vs Tidak Aktif)</h3>
+                    <div class="relative h-64 w-full">
+                        <canvas id="ktaBarChart"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Update Actions Card -->
+                <div class="glass-panel p-5 rounded-xl shadow-sm border border-gray-200 flex flex-col justify-between">
+                    <div>
+                        <h3 class="text-lg font-semibold text-gray-800 mb-2"><i class="fas fa-sync text-indigo-500 mr-2"></i>Update Data</h3>
+                        <p class="text-sm text-gray-600 mb-4">Gunakan fitur ini untuk memperbarui data PPNS, upload dokumen, atau perpanjang KTA melalui formulir resmi.</p>
+                    </div>
+                    <button onclick="openGoogleForm()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-3 px-4 rounded-lg flex items-center justify-center gap-2 transition shadow-md">
+                        <i class="fab fa-google-drive"></i> Menuju Google Form
+                    </button>
+                </div>
+            </div>
+
+            <!-- Row 3: Data Input Form & Table Preview -->
+            <div class="glass-panel p-6 rounded-xl shadow-sm border border-gray-200">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-lg font-semibold text-gray-800"><i class="fas fa-table text-yellow-500 mr-2"></i>Input Data PPNS (Sinkronisasi Spreadsheet)</h3>
+                    <span class="bg-green-100 text-green-800 text-xs font-medium px-2.5 py-0.5 rounded border border-green-400">Siap Sinkron</span>
+                </div>
+                
+                <form id="dataForm" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6" onsubmit="handleFormSubmit(event)">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Perangkat Daerah (OPD)</label>
+                        <select id="inputOpd" required class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500">
+                            <option value="">Pilih OPD...</option>
+                            <option value="Satpol PP">Satpol PP</option>
+                            <option value="Dinas Kehutanan">Dinas Kehutanan</option>
+                            <option value="Dinas Perhubungan">Dinas Perhubungan</option>
+                            <option value="Dinas Pariwisata">Dinas Pariwisata</option>
+                            <option value="Dinas Lingkungan Hidup">Dinas Lingkungan Hidup</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Nama PPNS</label>
+                        <input type="text" id="inputNama" required class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Nama Lengkap">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Jabatan</label>
+                        <input type="text" id="inputJabatan" required class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Penyidik, dll">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Lembaga Pendidikan</label>
+                        <input type="text" id="inputDiklat" required class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Tempat Diklat">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">No. SKEP</label>
+                        <input type="text" id="inputSkep" required class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Nomor SKEP">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">No. KTA</label>
+                        <input type="text" id="inputKta" required class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Nomor KTA">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Tanggal Berlaku KTA</label>
+                        <input type="date" id="inputTgl" required onchange="checkKtaStatus()" class="w-full px-3 py-2 border border-gray-300 rounded-md text-sm focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Status KTA (Otomatis)</label>
+                        <input type="text" id="inputStatus" readonly class="w-full px-3 py-2 bg-gray-100 border border-gray-300 rounded-md text-sm font-semibold cursor-not-allowed">
+                    </div>
+                    
+                    <div class="md:col-span-2 lg:col-span-4 mt-2">
+                        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-md transition shadow flex items-center justify-center gap-2">
+                            <i class="fas fa-cloud-upload-alt"></i> Simpan Data ke Spreadsheet
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Mock Table to show inserted data -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left text-gray-500 border border-gray-200">
+                        <thead class="text-xs text-gray-700 uppercase bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 border-b">OPD</th>
+                                <th class="px-4 py-3 border-b">Nama</th>
+                                <th class="px-4 py-3 border-b">Jabatan</th>
+                                <th class="px-4 py-3 border-b">Lembaga</th>
+                                <th class="px-4 py-3 border-b">No SKEP</th>
+                                <th class="px-4 py-3 border-b">No KTA</th>
+                                <th class="px-4 py-3 border-b">Tgl Berlaku</th>
+                                <th class="px-4 py-3 border-b">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody">
+                            <!-- Data will be appended here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <footer class="text-center text-sm text-gray-500 py-4 border-t border-gray-200 mt-8">
+                &copy; 2026 Pemerintah Provinsi Nusa Tenggara Timur. All rights reserved.
+            </footer>
+        </main>
+    </div>
+
+    <script>
+        // --- 1. LOGIN LOGIC ---
+        let currentUser = null;
+
+        function handleLogin() {
+            const nip = document.getElementById('loginNip').value;
+            const pass = document.getElementById('loginPassword').value;
+            const errDiv = document.getElementById('loginError');
+
+            if (!nip) {
+                errDiv.innerText = "Silakan masukkan NIP";
+                errDiv.classList.remove('hidden');
+                return;
+            }
+
+            if (nip === "199408312025061003" && pass === "admin 123") {
+                currentUser = { role: "Admin", name: nip };
+                enterDashboard();
+            } else if (pass === "pengguna123") {
+                currentUser = { role: "Pengguna/User", name: nip };
+                enterDashboard();
+            } else {
+                errDiv.innerText = "NIP atau Password salah!";
+                errDiv.classList.remove('hidden');
+            }
+        }
+
+        function handleLogout() {
+            document.getElementById('mainDashboard').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('hidden');
+            document.getElementById('loginPassword').value = '';
+            currentUser = null;
+        }
+
+        function enterDashboard() {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('mainDashboard').classList.remove('hidden');
+            
+            document.getElementById('userNameDisplay').innerText = currentUser.name;
+            document.getElementById('userRoleDisplay').innerText = currentUser.role;
+
+            // Initialize visual elements after dashboard is visible to ensure proper rendering dimensions
+            setTimeout(() => {
+                initMap();
+                initCharts();
+                loadMockTableData();
+            }, 100);
+        }
+
+        // --- 2. MAP LOGIC (LEAFLET) ---
+        let map;
+        function initMap() {
+            if (map) return; // Prevent re-initialization
+
+            // Koordinat pusat Provinsi NTT
+            map = L.map('map').setView([-8.650000, 121.083333], 7);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; OpenStreetMap contributors'
+            }).addTo(map);
+
+            // Dummy data markers for OPDs in NTT
+            const opdLocations = [
+                { name: "Satpol PP NTT", coords: [-10.1583, 123.5973], count: 25 }, // Kupang
+                { name: "Dishub Ende", coords: [-8.8446, 121.6621], count: 12 },
+                { name: "Kehutanan Manggarai", coords: [-8.6142, 120.4631], count: 8 },
+                { name: "Pariwisata Sumba", coords: [-9.6454, 119.9535], count: 5 }
+            ];
+
+            opdLocations.forEach(loc => {
+                const marker = L.marker(loc.coords).addTo(map);
+                marker.bindPopup(`<b>${loc.name}</b><br>Jumlah PPNS: ${loc.count}`);
+            });
+        }
+
+        // --- 3. CHARTS LOGIC (CHART.JS) ---
+        let donutChart, barChart;
+        function initCharts() {
+            // Data for 42 OPDs (Simplified for visual)
+            const opdLabels = ['Satpol PP', 'Dishub', 'Kehutanan', 'Pariwisata', 'Lain-lain (38 OPD)'];
+            const opdData = [45, 20, 15, 10, 50]; 
+
+            if(donutChart) donutChart.destroy();
+            const ctxDonut = document.getElementById('opdDonutChart').getContext('2d');
+            donutChart = new Chart(ctxDonut, {
+                type: 'doughnut',
+                data: {
+                    labels: opdLabels,
+                    datasets: [{
+                        data: opdData,
+                        backgroundColor: ['#f59e0b', '#3b82f6', '#10b981', '#ec4899', '#9ca3af'],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'right', labels: { boxWidth: 12 } } }
+                }
+            });
+
+            // Data for KTA Active vs Inactive
+            const ktaData = [110, 30]; // Aktif, Tidak Aktif
+
+            if(barChart) barChart.destroy();
+            const ctxBar = document.getElementById('ktaBarChart').getContext('2d');
+            barChart = new Chart(ctxBar, {
+                type: 'bar',
+                data: {
+                    labels: ['KTA Aktif', 'KTA Tidak Aktif (Kedaluwarsa)'],
+                    datasets: [{
+                        label: 'Jumlah PPNS',
+                        data: ktaData,
+                        backgroundColor: ['#10b981', '#ef4444'],
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { y: { beginAtZero: true } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        // --- 4. FORM LOGIC & AUTO KTA STATUS ---
+        function checkKtaStatus() {
+            const dateInput = document.getElementById('inputTgl').value;
+            const statusInput = document.getElementById('inputStatus');
+            
+            if (!dateInput) {
+                statusInput.value = "";
+                statusInput.className = "w-full px-3 py-2 bg-gray-100 border border-gray-300 rounded-md text-sm cursor-not-allowed";
+                return;
+            }
+
+            const today = new Date();
+            const ktaDate = new Date(dateInput);
+            
+            // Set time to midnight for accurate day comparison
+            today.setHours(0,0,0,0);
+            
+            if (ktaDate >= today) {
+                statusInput.value = "Aktif";
+                statusInput.className = "w-full px-3 py-2 bg-green-50 border border-green-500 text-green-700 rounded-md text-sm font-bold cursor-not-allowed";
+            } else {
+                statusInput.value = "Tidak Aktif";
+                statusInput.className = "w-full px-3 py-2 bg-red-50 border border-red-500 text-red-700 rounded-md text-sm font-bold cursor-not-allowed";
+            }
+        }
+
+        // Dummy database for presentation
+        let mockDatabase = [
+            { opd: "Satpol PP", nama: "Budi Santoso", jabatan: "Penyidik Utama", lembaga: "Diklat Reserse", skep: "SK-001/2020", kta: "KTA-9981", tgl: "2027-12-31", status: "Aktif" },
+            { opd: "Dinas Perhubungan", nama: "Siti Aminah", jabatan: "Penyidik Madya", lembaga: "Pusdiklat Darat", skep: "SK-042/2019", kta: "KTA-8822", tgl: "2023-05-10", status: "Tidak Aktif" }
+        ];
+
+        function loadMockTableData() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+            
+            mockDatabase.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.className = "bg-white border-b hover:bg-gray-50";
+                
+                const statusBadge = row.status === 'Aktif' 
+                    ? `<span class="bg-green-100 text-green-800 text-xs px-2 py-1 rounded">Aktif</span>`
+                    : `<span class="bg-red-100 text-red-800 text-xs px-2 py-1 rounded">Tidak Aktif</span>`;
+
+                tr.innerHTML = `
+                    <td class="px-4 py-3 font-medium text-gray-900">${row.opd}</td>
+                    <td class="px-4 py-3">${row.nama}</td>
+                    <td class="px-4 py-3">${row.jabatan}</td>
+                    <td class="px-4 py-3">${row.lembaga}</td>
+                    <td class="px-4 py-3 text-xs">${row.skep}</td>
+                    <td class="px-4 py-3 text-xs">${row.kta}</td>
+                    <td class="px-4 py-3 text-xs">${row.tgl}</td>
+                    <td class="px-4 py-3">${statusBadge}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function handleFormSubmit(e) {
+            e.preventDefault();
+            
+            // Collect data
+            const newData = {
+                opd: document.getElementById('inputOpd').value,
+                nama: document.getElementById('inputNama').value,
+                jabatan: document.getElementById('inputJabatan').value,
+                lembaga: document.getElementById('inputDiklat').value,
+                skep: document.getElementById('inputSkep').value,
+                kta: document.getElementById('inputKta').value,
+                tgl: document.getElementById('inputTgl').value,
+                status: document.getElementById('inputStatus').value
+            };
+
+            // In a real app, you would use fetch() here to send data to Google Apps Script
+            /*
+            fetch('YOUR_GOOGLE_APPS_SCRIPT_URL', {
+                method: 'POST',
+                body: JSON.stringify(newData)
+            }).then(...)
+            */
+
+            // Simulation: Add to UI mock database immediately
+            mockDatabase.push(newData);
+            loadMockTableData();
+            
+            // Show success message (using custom modal/notification instead of alert is better UI, but we use a temporary overlay here)
+            const btn = e.target.querySelector('button[type="submit"]');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check"></i> Tersimpan ke Spreadsheet!';
+            btn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+            btn.classList.add('bg-green-600', 'hover:bg-green-700');
+            
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+                btn.classList.remove('bg-green-600', 'hover:bg-green-700');
+                btn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+                e.target.reset();
+                checkKtaStatus(); // Reset status styling
+            }, 2000);
+        }
+
+        // --- 5. UPDATE DATA (GOOGLE FORM LINK) ---
+        function openGoogleForm() {
+            // Ini disiapkan untuk membuka Google Form. Anda tinggal mengganti URL-nya.
+            const googleFormUrl = "https://docs.google.com/forms/";
+            
+            // Buka tab baru ke Google form
+            window.open(googleFormUrl, '_blank');
+        }
+
+    </script>
+</body>
+</html>
